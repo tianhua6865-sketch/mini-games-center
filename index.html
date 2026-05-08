@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>小游戏中心 🎮</title>
+<meta name="description" content="6款精选小游戏：贪吃蛇、翻牌配对、快速点击、2048、反应测试、猜词游戏">
+<meta property="og:title" content="小游戏中心 🎮">
+<meta property="og:description" content="6款精选小游戏，随时随地开玩！">
+<style>
+  :root {
+    --primary: #534AB7;
+    --primary-light: #EEEDFE;
+    --primary-dark: #3C3489;
+    --bg: #f7f7fb;
+    --card: #ffffff;
+    --text: #2C2C2A;
+    --text-muted: #888780;
+    --border: rgba(0,0,0,0.10);
+    --radius: 16px;
+    --radius-sm: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; font-family: -apple-system, 'PingFang SC', 'Helvetica Neue', sans-serif; background: var(--bg); color: var(--text); }
+  body { overflow-x: hidden; }
+
+  /* ─── HEADER ─── */
+  .header {
+    background: var(--primary);
+    padding: 20px 16px 56px;
+    text-align: center;
+    position: relative;
+  }
+  .header h1 { color: #fff; font-size: 22px; font-weight: 600; letter-spacing: .5px; }
+  .header p { color: rgba(255,255,255,.75); font-size: 13px; margin-top: 4px; }
+  .header-wave {
+    position: absolute; bottom: -1px; left: 0; right: 0;
+    height: 40px; overflow: hidden;
+  }
+  .header-wave svg { width: 100%; height: 100%; display: block; }
+
+  /* ─── TABS ─── */
+  .tabs-wrap { padding: 12px 16px 0; position: sticky; top: 0; z-index: 10; background: var(--bg); }
+  .tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab-btn {
+    flex-shrink: 0; padding: 6px 18px; border-radius: 20px;
+    font-size: 13px; cursor: pointer; border: 1.5px solid var(--border);
+    background: var(--card); color: var(--text-muted); transition: all .2s;
+    white-space: nowrap;
+  }
+  .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  /* ─── GAME GRID ─── */
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; padding: 12px 16px 100px; }
+  .game-card {
+    background: var(--card); border-radius: var(--radius); padding: 16px;
+    border: 1px solid var(--border); cursor: pointer; transition: transform .15s, box-shadow .15s;
+    display: none; position: relative; overflow: hidden;
+  }
+  .game-card.show { display: block; }
+  .game-card:active { transform: scale(.97); }
+  .game-card-icon {
+    width: 52px; height: 52px; border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 26px; margin-bottom: 10px;
+  }
+  .game-card-name { font-size: 15px; font-weight: 600; margin-bottom: 3px; }
+  .game-card-desc { font-size: 12px; color: var(--text-muted); line-height: 1.5; margin-bottom: 10px; }
+  .game-card-footer { display: flex; align-items: center; justify-content: space-between; }
+  .game-tag { font-size: 11px; padding: 2px 8px; border-radius: 8px; font-weight: 500; }
+  .play-btn {
+    padding: 5px 14px; border-radius: 8px; font-size: 12px; font-weight: 500;
+    background: var(--primary); color: #fff; border: none; cursor: pointer;
+  }
+
+  /* ─── MODAL ─── */
+  .modal-wrap {
+    display: none; position: fixed; inset: 0; z-index: 100;
+    background: rgba(0,0,0,.5); align-items: flex-end; justify-content: center;
+  }
+  .modal-wrap.open { display: flex; }
+  .modal {
+    background: var(--card); border-radius: 20px 20px 0 0;
+    width: 100%; max-width: 480px; max-height: 92vh;
+    overflow-y: auto; padding: 16px 16px 32px;
+    animation: slideUp .25s ease;
+  }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .modal-handle { width: 36px; height: 4px; border-radius: 2px; background: #ddd; margin: 0 auto 16px; }
+  .modal-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .modal-icon { font-size: 32px; }
+  .modal-title { font-size: 17px; font-weight: 600; }
+  .modal-desc { font-size: 13px; color: var(--text-muted); line-height: 1.6; margin-bottom: 14px; }
+  .modal-close {
+    position: absolute; top: 14px; right: 14px; width: 28px; height: 28px;
+    border-radius: 50%; background: #f0f0f5; border: none; cursor: pointer;
+    font-size: 14px; display: flex; align-items: center; justify-content: center; color: var(--text-muted);
+  }
+  .score-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .score-label { font-size: 12px; color: var(--text-muted); }
+  .score-value { font-size: 14px; font-weight: 600; color: var(--primary); }
+
+  /* ─── SNAKE ─── */
+  #snakeCanvas { display: block; border-radius: 12px; width: 100%; max-width: 340px; margin: 0 auto; }
+  .snake-ctrl { display: grid; grid-template-columns: repeat(3,48px); gap: 6px; margin: 10px auto 0; width: fit-content; }
+  .ctrl-btn {
+    width: 48px; height: 48px; border-radius: 10px; background: #f0f0f5;
+    border: none; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .ctrl-btn:active { background: #e0e0eb; }
+
+  /* ─── MEMORY ─── */
+  #memGrid { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; }
+  .mem-card {
+    aspect-ratio: 1; border-radius: 10px; background: #f0f0f5;
+    border: 1.5px solid var(--border); display: flex; align-items: center; justify-content: center;
+    font-size: 24px; cursor: pointer; user-select: none; transition: background .15s;
+  }
+  .mem-card.matched { background: #EAF3DE; border-color: #639922; }
+
+  /* ─── CLICK ─── */
+  .click-count { font-size: 64px; font-weight: 700; text-align: center; color: var(--primary); line-height: 1; margin: 8px 0; }
+  .click-timer { font-size: 22px; font-weight: 600; text-align: center; color: var(--text-muted); margin-bottom: 14px; }
+  .click-btn {
+    display: block; width: 100%; padding: 18px; border-radius: 14px;
+    background: var(--primary); color: #fff; border: none; font-size: 18px; font-weight: 600; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .click-btn:active { background: var(--primary-dark); }
+  .click-status { text-align: center; font-size: 13px; color: var(--text-muted); margin-top: 10px; }
+
+  /* ─── 2048 ─── */
+  #board2048 { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; touch-action: none; }
+  .tile-2048 {
+    aspect-ratio: 1; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+    font-size: 18px; font-weight: 700;
+  }
+
+  /* ─── REACTION ─── */
+  #reactionBox {
+    height: 140px; border-radius: 14px; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 16px; font-weight: 500; transition: background .1s;
+    -webkit-tap-highlight-color: transparent; user-select: none;
+  }
+  .reaction-result { text-align: center; font-size: 18px; font-weight: 600; margin-top: 12px; min-height: 28px; }
+
+  /* ─── WORDLE ─── */
+  #wordleGrid { display: grid; grid-template-rows: repeat(6,1fr); gap: 6px; margin-bottom: 12px; }
+  .wordle-row { display: grid; grid-template-columns: repeat(4,1fr); gap: 6px; }
+  .wordle-cell {
+    aspect-ratio: 1; border-radius: 8px; border: 2px solid #ddd;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; font-weight: 700; text-transform: uppercase;
+    background: var(--card); transition: background .2s;
+  }
+  .wordle-cell.correct { background: #639922; color: #fff; border-color: #639922; }
+  .wordle-cell.present { background: #BA7517; color: #fff; border-color: #BA7517; }
+  .wordle-cell.absent { background: #888780; color: #fff; border-color: #888780; }
+  .wordle-kb { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; margin-bottom: 10px; }
+  .wk-btn {
+    padding: 8px 6px; border-radius: 6px; background: #f0f0f5; border: none;
+    font-size: 13px; font-weight: 500; cursor: pointer; min-width: 28px; text-align: center;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .wk-btn.correct { background: #639922; color: #fff; }
+  .wk-btn.present { background: #BA7517; color: #fff; }
+  .wk-btn.absent { background: #ccc; color: #fff; }
+  .wk-special { min-width: 48px; font-size: 11px; }
+  .wordle-msg { text-align: center; font-size: 13px; color: var(--text-muted); min-height: 20px; }
+
+  /* ─── BOTTOM NAV PLACEHOLDER ─── */
+  .footer { text-align: center; padding: 20px 0 8px; font-size: 12px; color: #bbb; display: none; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🎮 小游戏中心</h1>
+  <p>6款精选小游戏，随时随地开玩！</p>
+  <div class="header-wave">
+    <svg viewBox="0 0 375 40" preserveAspectRatio="none" fill="var(--bg)">
+      <path d="M0,20 C80,40 200,0 375,20 L375,40 L0,40 Z"/>
+    </svg>
+  </div>
+</div>
+
+<div class="tabs-wrap">
+  <div class="tabs">
+    <button class="tab-btn active" onclick="filterCards('all',this)">全部</button>
+    <button class="tab-btn" onclick="filterCards('puzzle',this)">🧩 益智</button>
+    <button class="tab-btn" onclick="filterCards('action',this)">⚡ 动作</button>
+    <button class="tab-btn" onclick="filterCards('casual',this)">🎯 休闲</button>
+  </div>
+</div>
+
+<div class="grid" id="gameGrid">
+  <div class="game-card show" data-cat="action" onclick="openGame('snake')">
+    <div class="game-card-icon" style="background:#EEEDFE">🐍</div>
+    <div class="game-card-name">贪吃蛇</div>
+    <div class="game-card-desc">吃食物长大，不要撞墙和自己</div>
+    <div class="game-card-footer">
+      <span class="game-tag" style="background:#EEEDFE;color:#534AB7">动作</span>
+      <button class="play-btn">开玩</button>
+    </div>
+  </div>
+  <div class="game-card show" data-cat="puzzle" onclick="openGame('memory')">
+    <div class="game-card-icon" style="background:#E6F1FB">🃏</div>
+    <div class="game-card-name">翻牌配对</div>
+    <div class="game-card-desc">翻开卡牌，找到所有配对组合</div>
+    <div class="game-card-footer">
+      <span class="game-tag" style="background:#E6F1FB;color:#185FA5">益智</span>
+      <button class="play-btn">开玩</button>
+    </div>
+  </div>
+  <div class="game-card show" data-cat="casual" onclick="openGame('click')">
+    <div class="game-card-icon" style="background:#EAF3DE">🎯</div>
+    <div class="game-card-name">快速点击</div>
+    <div class="game-card-desc">10秒内点击尽可能多次，刷新纪录！</div>
+    <div class="game-card-footer">
+      <span class="game-tag" style="background:#EAF3DE;color:#3B6D11">休闲</span>
+      <button class="play-btn">开玩</button>
+    </div>
+  </div>
+  <div class="game-card show" data-cat="puzzle" onclick="openGame('g2048')">
+    <div class="game-card-icon" style="background:#FAEEDA">🔢</div>
+    <div class="game-card-name">2048</div>
+    <div class="game-card-desc">滑动合并方块，挑战2048的极限</div>
+    <div class="game-card-footer">
+      <span class="game-tag" style="background:#FAEEDA;color:#854F0B">益智</span>
+      <button class="play-btn">开玩</button>
+    </div>
+  </div>
+  <div class="game-card show" data-cat="casual" onclick="openGame('reaction')">
+    <div class="game-card-icon" style="background:#FAECE7">⚡</div>
+    <div class="game-card-name">反应测试</div>
+    <div class="game-card-desc">绿灯亮起立即点击，测测你有多快</div>
+    <div class="game-card-footer">
+      <span class="game-tag" style="background:#FAECE7;color:#993C1D">休闲</span>
+      <button class="play-btn">开玩</button>
+    </div>
+  </div>
+  <div class="game-card show" data-cat="puzzle" onclick="openGame('wordle')">
+    <div class="game-card-icon" style="background:#E1F5EE">📝</div>
+    <div class="game-card-name">猜词游戏</div>
+    <div class="game-card-desc">6次机会猜出隐藏的4字母单词</div>
+    <div class="game-card-footer">
+      <span class="game-tag" style="background:#E1F5EE;color:#0F6E56">益智</span>
+      <button class="play-btn">开玩</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-wrap" id="modalWrap" onclick="handleModalBgClick(event)">
+  <div class="modal" id="modal">
+    <div class="modal-handle"></div>
+    <button class="modal-close" onclick="closeGame()">✕</button>
+    <div class="modal-head">
+      <div class="modal-icon" id="mIcon"></div>
+      <div class="modal-title" id="mTitle"></div>
+    </div>
+    <div class="modal-desc" id="mDesc"></div>
+    <div id="gameArea"></div>
+  </div>
+</div>
+
+<script>
+// ── Utils ──────────────────────────────────────────────────
+var snakeIv = null;
+
+var GAME_META = {
+  snake:    {icon:'🐍', title:'贪吃蛇',   desc:'用屏幕按钮或键盘方向键控制蛇移动，吃掉食物长大，不要撞墙或撞到自己！'},
+  memory:   {icon:'🃏', title:'翻牌配对', desc:'每次翻开两张牌，找到所有8对相同的图案！'},
+  click:    {icon:'🎯', title:'快速点击', desc:'点击"点我！"开始计时，10秒内疯狂点击，看看你能超越多少次！'},
+  g2048:    {icon:'🔢', title:'2048',     desc:'左右上下滑动方块，相同数字合并，挑战合成2048！'},
+  reaction: {icon:'⚡', title:'反应测试', desc:'点击红色区域进入等待，绿色出现后立刻点击，测测你的反应速度！'},
+  wordle:   {icon:'📝', title:'猜词游戏', desc:'猜一个4字母英文单词。绿色=字母正确且位置正确，黄色=字母存在但位置不对，灰色=不存在。'}
+};
+
+function filterCards(cat, btn) {
+  document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
+  btn.classList.add('active');
+  document.querySelectorAll('.game-card').forEach(function(c) {
+    c.classList.toggle('show', cat === 'all' || c.dataset.cat === cat);
+  });
+}
+
+function openGame(id) {
+  if (snakeIv) { clearInterval(snakeIv); snakeIv = null; }
+  var g = GAME_META[id];
+  document.getElementById('mIcon').textContent = g.icon;
+  document.getElementById('mTitle').textContent = g.title;
+  document.getElementById('mDesc').textContent = g.desc;
+  document.getElementById('gameArea').innerHTML = '';
+  document.getElementById('modalWrap').classList.add('open');
+  document.body.style.overflow = 'hidden';
+  if (id === 'snake')    initSnake();
+  else if (id === 'memory')   initMemory();
+  else if (id === 'click')    initClick();
+  else if (id === 'g2048')    init2048();
+  else if (id === 'reaction') initReaction();
+  else if (id === 'wordle')   initWordle();
+}
+
+function closeGame() {
+  if (snakeIv) { clearInterval(snakeIv); snakeIv = null; }
+  document.getElementById('modalWrap').classList.remove('open');
+  document.getElementById('gameArea').innerHTML = '';
+  document.body.style.overflow = '';
+  document.onkeydown = null;
+}
+
+function handleModalBgClick(e) {
+  if (e.target === document.getElementById('modalWrap')) closeGame();
+}
+
+// ── SNAKE ─────────────────────────────────────────────────
+function initSnake() {
+  var a = document.getElementById('gameArea');
+  var CW = Math.min(340, window.innerWidth - 32);
+  var SZ = 20, COLS = Math.floor(CW / SZ), ROWS = Math.floor(CW * 0.75 / SZ);
+  var cw = COLS * SZ, ch = ROWS * SZ;
+  a.innerHTML = '<div class="score-bar"><span class="score-label">得分</span><span class="score-value" id="sScore">0</span></div>'
+    + '<canvas id="snakeCanvas" width="'+cw+'" height="'+ch+'" style="height:'+ch+'px"></canvas>'
+    + '<div class="snake-ctrl">'
+    + '<div></div><button class="ctrl-btn" id="sUp">↑</button><div></div>'
+    + '<button class="ctrl-btn" id="sLeft">←</button><button class="ctrl-btn" id="sDown">↓</button><button class="ctrl-btn" id="sRight">→</button>'
+    + '</div>';
+
+  var c = document.getElementById('snakeCanvas'), ctx = c.getContext('2d');
+  var snake = [{x:Math.floor(COLS/2), y:Math.floor(ROWS/2)}];
+  var dir = {x:1,y:0}, nDir = {x:1,y:0}, score = 0;
+
+  function rndFood() {
+    var e = [];
+    for (var r=0;r<ROWS;r++) for (var cc=0;cc<COLS;cc++)
+      if (!snake.some(function(s){return s.x===cc&&s.y===r;})) e.push({x:cc,y:r});
+    return e[Math.floor(Math.random()*e.length)] || {x:0,y:0};
+  }
+  var food = rndFood();
+
+  function draw() {
+    ctx.fillStyle = '#1a1a2e'; ctx.fillRect(0,0,cw,ch);
+    ctx.fillStyle = '#E24B4A';
+    ctx.beginPath(); ctx.roundRect(food.x*SZ+2, food.y*SZ+2, SZ-4, SZ-4, 4); ctx.fill();
+    snake.forEach(function(s,i) {
+      ctx.fillStyle = i===0 ? '#7F77DD' : '#534AB7';
+      ctx.beginPath(); ctx.roundRect(s.x*SZ+1, s.y*SZ+1, SZ-2, SZ-2, 3); ctx.fill();
+    });
+  }
+
+  function step() {
+    dir = nDir;
+    var h = {x: snake[0].x+dir.x, y: snake[0].y+dir.y};
+    if (h.x<0||h.x>=COLS||h.y<0||h.y>=ROWS||snake.some(function(s){return s.x===h.x&&s.y===h.y;})) {
+      clearInterval(snakeIv); snakeIv = null;
+      ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillRect(0,0,cw,ch);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('游戏结束 😢', cw/2, ch/2-14);
+      ctx.font = '14px sans-serif'; ctx.fillText('得分: '+score+' 分', cw/2, ch/2+12);
+      ctx.font = '12px sans-serif'; ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillText('关闭后重新进入可再玩', cw/2, ch/2+36);
+      return;
+    }
+    snake.unshift(h);
+    if (h.x===food.x && h.y===food.y) {
+      score++; document.getElementById('sScore').textContent = score; food = rndFood();
+    } else snake.pop();
+    draw();
+  }
+
+  draw();
+  snakeIv = setInterval(step, 160);
+
+  // Keyboard
+  document.onkeydown = function(e) {
+    var m = {ArrowUp:{x:0,y:-1},ArrowDown:{x:0,y:1},ArrowLeft:{x:-1,y:0},ArrowRight:{x:1,y:0},
+             w:{x:0,y:-1},s:{x:0,y:1},a:{x:-1,y:0},d:{x:1,y:0}};
+    var nd = m[e.key];
+    if (nd && !(nd.x===-dir.x && nd.y===-dir.y)) { nDir=nd; e.preventDefault(); }
+  };
+  // Touch controls
+  function setDir(dx,dy) { if (!(dx===-dir.x && dy===-dir.y)) nDir={x:dx,y:dy}; }
+  document.getElementById('sUp').onclick    = function(){setDir(0,-1);};
+  document.getElementById('sDown').onclick  = function(){setDir(0,1);};
+  document.getElementById('sLeft').onclick  = function(){setDir(-1,0);};
+  document.getElementById('sRight').onclick = function(){setDir(1,0);};
+}
+
+// ── MEMORY ────────────────────────────────────────────────
+function initMemory() {
+  var emojis = ['🍎','🍊','🍋','🍇','🍓','🍑','🥝','🍒'];
+  var cards = [].concat(emojis, emojis).sort(function(){return Math.random()-.5;});
+  var flipped=[], matched=[], lock=false, moves=0;
+  var a = document.getElementById('gameArea');
+  a.innerHTML = '<div class="score-bar"><span class="score-label">已配对</span><span class="score-value" id="mScore">0 / 8</span></div>'
+    + '<div id="memGrid"></div>';
+  var grid = document.getElementById('memGrid');
+  cards.forEach(function(em, i) {
+    var d = document.createElement('div');
+    d.className = 'mem-card';
+    d.dataset.idx = i; d.dataset.em = em;
+    d.onclick = function() {
+      if (lock || flipped.indexOf(i)>-1 || matched.indexOf(i)>-1) return;
+      d.textContent = em; flipped.push(i);
+      if (flipped.length === 2) {
+        lock = true; moves++;
+        var aa=flipped[0], bb=flipped[1];
+        if (cards[aa] === cards[bb]) {
+          matched.push(aa,bb); flipped=[]; lock=false;
+          grid.querySelectorAll('.mem-card').forEach(function(el) {
+            if (+el.dataset.idx===aa||+el.dataset.idx===bb) el.classList.add('matched');
+          });
+          document.getElementById('mScore').textContent = (matched.length/2)+' / 8';
+          if (matched.length===16) setTimeout(function(){alert('🎉 恭喜！全部配对！共翻了'+moves+'次');},200);
+        } else {
+          setTimeout(function() {
+            grid.querySelectorAll('.mem-card').forEach(function(el) {
+              if ((+el.dataset.idx===aa||+el.dataset.idx===bb) && matched.indexOf(+el.dataset.idx)===-1)
+                el.textContent='';
+            });
+            flipped=[]; lock=false;
+          }, 900);
+        }
+      }
+    };
+    grid.appendChild(d);
+  });
+}
+
+// ── CLICK ─────────────────────────────────────────────────
+function initClick() {
+  var a = document.getElementById('gameArea');
+  a.innerHTML = '<div class="click-count" id="cCount">0</div>'
+    + '<div class="click-timer" id="cTimer">⏱ 10 秒</div>'
+    + '<button class="click-btn" id="cBtn">点我！</button>'
+    + '<div class="click-status" id="cStatus">点击按钮开始计时</div>';
+  var count=0, running=false, t=10, iv=null;
+  document.getElementById('cBtn').onclick = function() {
+    if (!running) {
+      running=true; count=0; t=10;
+      document.getElementById('cCount').textContent=0;
+      document.getElementById('cStatus').textContent='加油，拼命点！';
+      iv = setInterval(function() {
+        t--;
+        document.getElementById('cTimer').textContent='⏱ '+t+' 秒';
+        if (t<=0) {
+          clearInterval(iv); running=false;
+          var rating = count>80?'🔥超神！':count>50?'💪很厉害！':count>30?'👍不错哦！':'😅继续练习！';
+          document.getElementById('cStatus').textContent='最终: '+count+' 次 '+rating;
+          document.getElementById('cTimer').textContent='⏱ 0 秒';
+        }
+      }, 1000);
+    }
+    if (running) { count++; document.getElementById('cCount').textContent=count; }
+  };
+}
+
+// ── 2048 ──────────────────────────────────────────────────
+function init2048() {
+  var a = document.getElementById('gameArea');
+  a.innerHTML = '<div class="score-bar"><span class="score-label">得分</span><span class="score-value" id="g2Score">0</span></div>'
+    + '<div id="board2048"></div>'
+    + '<p style="text-align:center;font-size:12px;color:#bbb;margin-top:8px">左右上下滑动</p>';
+
+  var bd = Array.from({length:4}, function(){return Array(4).fill(0);}), score=0;
+  var CLR = {0:'#cdc1b4',2:'#eee4da',4:'#ede0c8',8:'#f2b179',16:'#f59563',32:'#f67c5f',64:'#f65e3b',128:'#edcf72',256:'#edcc61',512:'#edc850',1024:'#edc53f',2048:'#edc22e'};
+
+  function addR() {
+    var e=[];
+    for(var r=0;r<4;r++) for(var cc=0;cc<4;cc++) if(!bd[r][cc]) e.push([r,cc]);
+    if(!e.length) return;
+    var p=e[Math.floor(Math.random()*e.length)]; bd[p[0]][p[1]]=Math.random()<.9?2:4;
+  }
+
+  function render() {
+    var g=document.getElementById('board2048'); g.innerHTML='';
+    bd.forEach(function(row){row.forEach(function(v){
+      var d=document.createElement('div'); d.className='tile-2048';
+      d.style.background=CLR[v]||'#3c3a32'; d.style.color=v>4?'#fff':'#776e65';
+      d.style.fontSize=v>999?'14px':v>99?'18px':'22px';
+      d.textContent=v||''; g.appendChild(d);
+    });});
+    document.getElementById('g2Score').textContent=score;
+  }
+
+  function slide(row) {
+    var r=row.filter(function(x){return x;}), mg=false;
+    for(var i=0;i<r.length-1;i++){if(r[i]===r[i+1]&&!mg){r[i]*=2;score+=r[i];r.splice(i+1,1);mg=true;}else mg=false;}
+    while(r.length<4) r.push(0);
+    return r;
+  }
+
+  function move(dir2) {
+    var prev=JSON.stringify(bd);
+    if(dir2==='left')  bd=bd.map(function(r){return slide(r);});
+    if(dir2==='right') bd=bd.map(function(r){return slide(r.slice().reverse()).reverse();});
+    if(dir2==='up'||dir2==='down'){
+      for(var cc=0;cc<4;cc++){
+        var col=bd.map(function(r){return r[cc];});
+        if(dir2==='down')col.reverse(); col=slide(col); if(dir2==='down')col.reverse();
+        bd.forEach(function(r,i){r[cc]=col[i];});
+      }
+    }
+    if(JSON.stringify(bd)!==prev){addR();render();}
+  }
+
+  addR(); addR(); render();
+
+  // Keyboard
+  document.onkeydown = function(e) {
+    var m={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'};
+    if(m[e.key]){move(m[e.key]);e.preventDefault();}
+  };
+
+  // Touch swipe
+  var brd=document.getElementById('board2048'), tx=0,ty=0;
+  brd.addEventListener('touchstart',function(e){tx=e.touches[0].clientX;ty=e.touches[0].clientY;},{passive:true});
+  brd.addEventListener('touchend',function(e){
+    var dx=e.changedTouches[0].clientX-tx, dy=e.changedTouches[0].clientY-ty;
+    if(Math.abs(dx)>Math.abs(dy)){move(dx>0?'right':'left');}else{move(dy>0?'down':'up');}
+  },{passive:true});
+}
+
+// ── REACTION ──────────────────────────────────────────────
+function initReaction() {
+  var a = document.getElementById('gameArea');
+  a.innerHTML = '<div id="reactionBox" style="background:#f0f0f5">点击这里开始</div>'
+    + '<div class="reaction-result" id="rResult"></div>';
+  var state='idle', st=0, tv=null;
+  document.getElementById('reactionBox').onclick = function() {
+    var box=document.getElementById('reactionBox'), res=document.getElementById('rResult');
+    if(state==='idle'){
+      state='wait'; box.style.background='#FCEBEB'; box.textContent='别急，等待绿色…';
+      res.textContent='';
+      tv=setTimeout(function(){
+        state='go'; st=Date.now(); box.style.background='#c8f5c0'; box.textContent='现在！快点！';
+      }, 1500+Math.random()*3500);
+    } else if(state==='wait'){
+      clearTimeout(tv); state='idle'; box.style.background='#f0f0f5'; box.textContent='太早了 😅 重新点击';
+    } else if(state==='go'){
+      var ms=Date.now()-st; state='idle'; box.style.background='#f0f0f5'; box.textContent='点击这里开始';
+      var rating=ms<150?'🚀超级闪电！':ms<200?'⚡极速！':ms<250?'🔥很快！':ms<350?'👍不错！':ms<500?'😊还可以':'😅慢了点';
+      res.textContent=ms+' ms — '+rating;
+    }
+  };
+}
+
+// ── WORDLE ────────────────────────────────────────────────
+function initWordle() {
+  var WORDS=['COAT','JUMP','FIRE','WIND','BLUE','STAR','LAMP','ROCK','BIRD','FISH','TREE','MOON','CAKE','MILK','BALL','DOOR','RAIN','SAND','LEAF','BEAR','GOLD','SHIP','FLAG','PALM','FROG','KING','WOLF','TIDE','SNOW','ROSE'];
+  var target=WORDS[Math.floor(Math.random()*WORDS.length)];
+  var row=0, col=0, grid=Array.from({length:6},function(){return Array(4).fill('');});
+  var kbState={};
+
+  var a=document.getElementById('gameArea');
+  a.innerHTML='<div id="wordleGrid"></div>'
+    +'<div class="wordle-kb" id="wordleKb"></div>'
+    +'<div class="wordle-msg" id="wMsg">输入4个字母，回车确认</div>';
+
+  var wg=document.getElementById('wordleGrid');
+  function renderGrid() {
+    wg.innerHTML='';
+    for(var r=0;r<6;r++){
+      var rd=document.createElement('div'); rd.className='wordle-row';
+      for(var cc=0;cc<4;cc++){
+        var d=document.createElement('div'); d.className='wordle-cell'; d.id='wc'+r+'_'+cc;
+        d.textContent=grid[r][cc]; rd.appendChild(d);
+      }
+      wg.appendChild(rd);
+    }
+  }
+  renderGrid();
+
+  var kb=document.getElementById('wordleKb');
+  'QWERTYUIOPASDFGHJKLZXCVBNM'.split('').forEach(function(k){
+    var b=document.createElement('button'); b.className='wk-btn'; b.id='wk'+k; b.textContent=k;
+    b.onclick=function(){inp(k);}; kb.appendChild(b);
+  });
+  var row2=document.createElement('div'); row2.style.cssText='display:flex;gap:5px;justify-content:center;margin-top:5px';
+  var bk=document.createElement('button'); bk.className='wk-btn wk-special'; bk.textContent='⌫'; bk.onclick=function(){inp('BACK');};
+  var be=document.createElement('button'); be.className='wk-btn wk-special'; be.style.background=document.documentElement.style.getPropertyValue('--primary')||'#534AB7'; be.style.color='#fff'; be.textContent='确认'; be.onclick=function(){inp('ENTER');};
+  row2.appendChild(bk); row2.appendChild(be); kb.after(row2);
+
+  function inp(k) {
+    if(row>=6) return;
+    var msg=document.getElementById('wMsg');
+    if(k==='BACK'){if(col>0){col--;grid[row][col]='';document.getElementById('wc'+row+'_'+col).textContent='';}}
+    else if(k==='ENTER'){
+      if(col<4){msg.textContent='还差'+(4-col)+'个字母';return;}
+      var guess=grid[row].join(''), tArr=target.split('');
+      // First pass: correct
+      var marked=Array(4).fill(false), usedT=Array(4).fill(false);
+      for(var cc=0;cc<4;cc++){
+        if(guess[cc]===target[cc]){
+          document.getElementById('wc'+row+'_'+cc).className='wordle-cell correct';
+          marked[cc]=true; usedT[cc]=true; kbState[guess[cc]]='correct';
+        }
+      }
+      // Second pass: present / absent
+      for(var cc=0;cc<4;cc++){
+        if(marked[cc]) continue;
+        var found=false;
+        for(var t2=0;t2<4;t2++){if(!usedT[t2]&&tArr[t2]===guess[cc]){found=true;usedT[t2]=true;break;}}
+        document.getElementById('wc'+row+'_'+cc).className='wordle-cell '+(found?'present':'absent');
+        if(!kbState[guess[cc]]||(kbState[guess[cc]]!=='correct'))
+          kbState[guess[cc]]=found?'present':'absent';
+      }
+      // Update keyboard colors
+      guess.split('').forEach(function(lk){
+        var kb2=document.getElementById('wk'+lk);
+        if(kb2 && kbState[lk]) { kb2.className='wk-btn '+kbState[lk]; }
+      });
+
+      if(guess===target){msg.textContent='🎉 太棒了！你猜对了！';row=6;return;}
+      row++;col=0;
+      if(row===6) msg.textContent='😅 答案是: '+target;
+      else msg.textContent='继续猜！还剩'+(6-row)+'次机会';
+    } else {
+      if(col<4){grid[row][col]=k;document.getElementById('wc'+row+'_'+col).textContent=k;col++;}
+    }
+  }
+
+  document.onkeydown=function(e){
+    if(e.key==='Backspace') inp('BACK');
+    else if(e.key==='Enter') inp('ENTER');
+    else if(/^[a-zA-Z]$/.test(e.key)) inp(e.key.toUpperCase());
+  };
+}
+</script>
+</body>
+</html>
